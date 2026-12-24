@@ -1,0 +1,40 @@
+name: Swiss Cheese APK
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set mod folder and app ID
+        env:
+          GAMEDIR: shall1
+        run: |
+          cd android
+          MAIN=$(find app -name MainActivity.java)
+          MANIFEST=$(find app -name AndroidManifest.xml | head -n1)
+          GRADLE=$(find app -maxdepth 1 -name 'build.gradle*')
+          sed -i -E "s/(\"gamedir\", *)\"[^\"]*\"/\1\"$GAMEDIR\"/" "$MAIN"
+          perl -0pi -e 's/(su\.xash\.engine\.gamedir"\s+android:value=")[^"]*/$1$ENV{GAMEDIR}/' "$MANIFEST"
+          sed -i -E "s/(applicationId *=? *)[\"'][^\"']*[\"']/\1\"su.xash.hlsdk.$GAMEDIR\"/" "$GRADLE"
+          grep -n gamedir "$MAIN" "$MANIFEST"
+          grep -n applicationId "$GRADLE"
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swiss-cheese-apk
+          path: android/app/build/outputs/apk/**/*.apk
