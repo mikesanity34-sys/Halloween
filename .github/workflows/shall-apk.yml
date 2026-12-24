@@ -4,9 +4,14 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      GAMEDIR: shall1
     steps:
-      - uses: actions/checkout@v4
+      - name: Download the halloween source
+        uses: actions/checkout@v4
         with:
+          repository: FWGS/hlsdk-portable
+          ref: halloween
           submodules: recursive
 
       - uses: actions/setup-java@v4
@@ -15,8 +20,6 @@ jobs:
           java-version: 17
 
       - name: Set mod folder and app ID
-        env:
-          GAMEDIR: shall1
         run: |
           cd android
           MAIN=$(find app -name MainActivity.java)
@@ -25,8 +28,9 @@ jobs:
           sed -i -E "s/(\"gamedir\", *)\"[^\"]*\"/\1\"$GAMEDIR\"/" "$MAIN"
           perl -0pi -e 's/(su\.xash\.engine\.gamedir"\s+android:value=")[^"]*/$1$ENV{GAMEDIR}/' "$MANIFEST"
           sed -i -E "s/(applicationId *=? *)[\"'][^\"']*[\"']/\1\"su.xash.hlsdk.$GAMEDIR\"/" "$GRADLE"
-          grep -n gamedir "$MAIN" "$MANIFEST"
-          grep -n applicationId "$GRADLE"
+          grep -n "\"$GAMEDIR\"" "$MAIN"
+          grep -n "\"$GAMEDIR\"" "$MANIFEST"
+          grep -n "su.xash.hlsdk.$GAMEDIR" "$GRADLE"
 
       - name: Build APK
         run: |
@@ -38,3 +42,4 @@ jobs:
         with:
           name: swiss-cheese-apk
           path: android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
