@@ -6,6 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GAMEDIR: shall1
+      APPNAME: "Swiss Cheese Halloween"
     steps:
       - name: Download the halloween source
         uses: actions/checkout@v4
@@ -14,12 +15,17 @@ jobs:
           ref: halloween
           submodules: recursive
 
+      - name: Download my icon
+        uses: actions/checkout@v4
+        with:
+          path: mine
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Set mod folder and app ID
+      - name: Set mod folder, app ID, name and icon
         run: |
           cd android
           MAIN=$(find app -name MainActivity.java)
@@ -28,9 +34,16 @@ jobs:
           sed -i -E "s/(\"gamedir\", *)\"[^\"]*\"/\1\"$GAMEDIR\"/" "$MAIN"
           perl -0pi -e 's/(su\.xash\.engine\.gamedir"\s+android:value=")[^"]*/$1$ENV{GAMEDIR}/' "$MANIFEST"
           sed -i -E "s/(applicationId *=? *)[\"'][^\"']*[\"']/\1\"su.xash.hlsdk.$GAMEDIR\"/" "$GRADLE"
+
+          mkdir -p app/shall-res/drawable-nodpi
+          cp ../mine/icon.png app/shall-res/drawable-nodpi/shall_icon.png
+          printf '\nandroid.sourceSets.getByName("main").res.srcDir("shall-res")\n' >> "$GRADLE"
+          perl -0pi -e 's/\s+android:(label|icon|roundIcon)="[^"]*"//g; s/<application\b/<application android:label="$ENV{APPNAME}" android:icon="\@drawable\/shall_icon"/' "$MANIFEST"
+
           grep -n "\"$GAMEDIR\"" "$MAIN"
           grep -n "\"$GAMEDIR\"" "$MANIFEST"
           grep -n "su.xash.hlsdk.$GAMEDIR" "$GRADLE"
+          grep -n "shall_icon" "$MANIFEST"
 
       - name: Build APK
         run: |
